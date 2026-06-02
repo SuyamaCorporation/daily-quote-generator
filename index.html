@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日替り名言ジェネレータ — アプリ工場 #246</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif; }
+  .fade-in { animation: fadeIn 0.5s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .quote-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  .quote-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+  .chip { transition: all 0.15s ease; }
+  .chip:hover { transform: scale(1.05); }
+</style>
+</head>
+<body class="bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50 min-h-screen">
+
+<header class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-lg">
+  <div class="max-w-4xl mx-auto px-6 py-8">
+    <div class="inline-block bg-white/20 backdrop-blur rounded-full px-4 py-1 text-sm font-semibold mb-3">アプリ工場 #246</div>
+    <h1 class="text-3xl md:text-4xl font-bold mb-2">✨ 日替り名言ジェネレータ</h1>
+    <p class="text-white/90">毎日違う言葉が、今日の背中をそっと押してくれる。</p>
+  </div>
+</header>
+
+<main class="max-w-4xl mx-auto px-6 py-8 space-y-6">
+
+  <!-- Today's quote -->
+  <section class="quote-card bg-white rounded-2xl shadow-lg p-6 fade-in" aria-labelledby="today-label">
+    <div class="flex items-center justify-between mb-3">
+      <h2 id="today-label" class="text-lg font-bold text-gray-800">📅 今日の名言</h2>
+      <span id="today-date" class="text-sm text-gray-500"></span>
+    </div>
+    <blockquote id="quote-text" class="text-xl md:text-2xl font-bold text-gray-900 leading-relaxed mb-4">—</blockquote>
+    <div class="flex flex-wrap items-center gap-2 text-sm">
+      <span id="quote-category" class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold">—</span>
+      <span class="text-gray-400">·</span>
+      <span id="quote-author" class="text-gray-600 italic">—</span>
+    </div>
+    <div class="flex flex-wrap gap-2 mt-5">
+      <button id="fav-btn" class="px-4 py-2 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-semibold transition" aria-label="お気に入りに追加・解除">⭐ お気に入り</button>
+      <button id="shuffle-btn" class="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-semibold transition" aria-label="名言をシャッフル">🎲 シャッフル</button>
+      <button id="copy-btn" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-semibold transition" aria-label="SNS用テキストをコピー">📋 SNSコピー</button>
+      <button id="today-btn" class="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold transition" aria-label="今日の名言に戻る">⤴ 今日に戻る</button>
+    </div>
+    <p id="copy-msg" class="text-sm text-green-600 mt-3 hidden" role="status">コピーしました（120字以内整形）</p>
+  </section>
+
+  <!-- Filter -->
+  <section class="bg-white rounded-2xl shadow-lg p-6 fade-in" aria-labelledby="filter-label">
+    <h2 id="filter-label" class="text-lg font-bold text-gray-800 mb-3">🏷 カテゴリで絞る</h2>
+    <div id="cat-chips" class="flex flex-wrap gap-2"></div>
+  </section>
+
+  <!-- Favorites -->
+  <section class="bg-white rounded-2xl shadow-lg p-6 fade-in" aria-labelledby="fav-label">
+    <h2 id="fav-label" class="text-lg font-bold text-gray-800 mb-3">⭐ お気に入り（<span id="fav-count">0</span>）</h2>
+    <ul id="fav-list" class="space-y-2"></ul>
+    <p id="fav-empty" class="text-sm text-gray-400">まだお気に入りはありません。</p>
+  </section>
+
+  <!-- History -->
+  <section class="bg-white rounded-2xl shadow-lg p-6 fade-in" aria-labelledby="hist-label">
+    <h2 id="hist-label" class="text-lg font-bold text-gray-800 mb-3">🗓 過去30日履歴</h2>
+    <ul id="hist-list" class="space-y-1 text-sm"></ul>
+  </section>
+
+  <footer class="text-center text-xs text-gray-500 pt-4 pb-8">
+    娯楽用途のアプリです / データはお使いの端末（localStorage）に保存されます
+  </footer>
+</main>
+
+<script>
+const STORAGE_KEY = 'app-factory-daily-quote-generator-v1';
+
+const QUOTES = [
+  // 仕事 work
+  { t: "完璧を狙うより、まず一歩を出す。", a: "—", c: "仕事" },
+  { t: "速さは品質を凌ぐ最強の武器になる日もある。", a: "—", c: "仕事" },
+  { t: "段取り八分、現場二分。", a: "—", c: "仕事" },
+  { t: "迷ったら、最小単位で試す。", a: "—", c: "仕事" },
+  { t: "締切は敵ではなく道標。", a: "—", c: "仕事" },
+  { t: "情報共有は最強のチームビルディング。", a: "—", c: "仕事" },
+  { t: "今日の小さな一歩は、明日の大きな自信。", a: "—", c: "仕事" },
+  { t: "やる気が出るのを待つな、手を動かせばやる気が来る。", a: "—", c: "仕事" },
+  { t: "雑な仕事は時間を奪う。丁寧さは時間を生む。", a: "—", c: "仕事" },
+  { t: "決まらないなら、決める人を決める。", a: "—", c: "仕事" },
+  // 学び learn
+  { t: "わからないと言えることが、学びの始まり。", a: "—", c: "学び" },
+  { t: "本を読むより、本に問いを持って臨め。", a: "—", c: "学び" },
+  { t: "教える側に立つと、理解は2倍になる。", a: "—", c: "学び" },
+  { t: "知らないことを楽しめる人だけが、伸び続ける。", a: "—", c: "学び" },
+  { t: "メモを取る手は、未来の自分への手紙。", a: "—", c: "学び" },
+  { t: "間違いは情報。失敗は教科書。", a: "—", c: "学び" },
+  { t: "毎日5分でも、1年で30時間。", a: "—", c: "学び" },
+  { t: "復習は最高のショートカット。", a: "—", c: "学び" },
+  { t: "問いの質が、人生の質を決める。", a: "—", c: "学び" },
+  { t: "学びは目的地ではなく、旅そのもの。", a: "—", c: "学び" },
+  // 挑戦 challenge
+  { t: "怖いと思った道に、本物の宝が眠っている。", a: "—", c: "挑戦" },
+  { t: "勝率より、参加率を上げよ。", a: "—", c: "挑戦" },
+  { t: "迷ったら、ワクワクする方を選べ。", a: "—", c: "挑戦" },
+  { t: "失敗するか、学ぶか。負けはない。", a: "—", c: "挑戦" },
+  { t: "やる前の不安は、やった後には消えている。", a: "—", c: "挑戦" },
+  { t: "限界は、いつもまだ先にある。", a: "—", c: "挑戦" },
+  { t: "始めるのに、完璧な装備は要らない。", a: "—", c: "挑戦" },
+  { t: "やってみてダメなら、やり方を変える。", a: "—", c: "挑戦" },
+  { t: "未経験はチャンスの別名。", a: "—", c: "挑戦" },
+  { t: "勇気は筋肉。使うほど太くなる。", a: "—", c: "挑戦" },
+  // 休息 rest
+  { t: "走り続ける勇気と、止まる勇気は同じ価値。", a: "—", c: "休息" },
+  { t: "眠ることは、未来へ投資すること。", a: "—", c: "休息" },
+  { t: "余白がアイデアを呼ぶ。", a: "—", c: "休息" },
+  { t: "頑張らない日が、頑張れる日を作る。", a: "—", c: "休息" },
+  { t: "深呼吸ひとつで、世界はやわらかくなる。", a: "—", c: "休息" },
+  { t: "今日できなかったことは、明日の楽しみ。", a: "—", c: "休息" },
+  { t: "休むことに罪悪感は要らない。", a: "—", c: "休息" },
+  { t: "体は資本、心は燃料。", a: "—", c: "休息" },
+  { t: "晴れた日は、それだけでご褒美。", a: "—", c: "休息" },
+  { t: "ぼんやりする時間は、脳の片付けタイム。", a: "—", c: "休息" },
+  // 感謝 gratitude
+  { t: "ありがとうは、自分も相手も温める言葉。", a: "—", c: "感謝" },
+  { t: "誰かのおかげに気付ける人は、もう幸せ側にいる。", a: "—", c: "感謝" },
+  { t: "当たり前の中に、奇跡は隠れている。", a: "—", c: "感謝" },
+  { t: "今日も呼吸ができるって、すごいことだ。", a: "—", c: "感謝" },
+  { t: "感謝は探すもの、見つけるもの、伝えるもの。", a: "—", c: "感謝" },
+  { t: "小さな親切に、大きく頭を下げよう。", a: "—", c: "感謝" },
+  { t: "笑顔は、もらった分だけ返したくなる。", a: "—", c: "感謝" },
+  { t: "「ありがとう」は、最強のリピートワード。", a: "—", c: "感謝" },
+  { t: "誰かの時間を貰っていることを忘れない。", a: "—", c: "感謝" },
+  { t: "感謝は、幸せを増やす唯一の節税対策。", a: "—", c: "感謝" },
+  // 勇気 courage
+  { t: "震える手でも、ペンを握れば前に進める。", a: "—", c: "勇気" },
+  { t: "やらない後悔より、やった反省。", a: "—", c: "勇気" },
+  { t: "正しい道は、いつも少しだけ怖い。", a: "—", c: "勇気" },
+  { t: "迷ったら、未来の自分が誇る方を選べ。", a: "—", c: "勇気" },
+  { t: "声に出した瞬間、夢は計画になる。", a: "—", c: "勇気" },
+  { t: "他人の目より、自分の心の声。", a: "—", c: "勇気" },
+  { t: "完璧じゃない自分のままで、踏み出していい。", a: "—", c: "勇気" },
+  { t: "弱音を吐くのも、強さのひとつ。", a: "—", c: "勇気" },
+  { t: "助けてと言える人は、もう半分強い。", a: "—", c: "勇気" },
+  { t: "怖さを認めた人だけが、本当の勇者になる。", a: "—", c: "勇気" },
+  // bonus
+  { t: "今日という日は、二度と来ないボーナスステージ。", a: "—", c: "勇気" },
+  { t: "心が動いたら、体も動かしてみよう。", a: "—", c: "挑戦" },
+  { t: "小さな成功を、たくさん祝おう。", a: "—", c: "仕事" },
+  { t: "比較ではなく、昨日の自分との対話を。", a: "—", c: "学び" },
+];
+
+const CATEGORIES = ["全て", "仕事", "学び", "挑戦", "休息", "感謝", "勇気"];
+
+let state = load();
+let activeCat = "全て";
+let currentIndex = pickByDate(new Date());
+let viewingToday = true;
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { favs: [], history: {} }; }
+  catch(e) { return { favs: [], history: {} }; }
+}
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+function hashDate(d) {
+  const s = d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
+  let h = 5381;
+  for (let i=0;i<s.length;i++) h = ((h<<5)+h) + s.charCodeAt(i);
+  return Math.abs(h);
+}
+function pickByDate(d) {
+  const filtered = filteredIndices();
+  if (filtered.length === 0) return 0;
+  return filtered[hashDate(d) % filtered.length];
+}
+function filteredIndices() {
+  if (activeCat === "全て") return QUOTES.map((_,i)=>i);
+  return QUOTES.map((q,i)=>q.c===activeCat?i:-1).filter(i=>i>=0);
+}
+
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+
+function recordHistory(idx) {
+  const k = todayKey();
+  state.history[k] = idx;
+  // prune to last 30
+  const keys = Object.keys(state.history).sort().reverse().slice(0, 30);
+  const next = {};
+  keys.forEach(k => next[k] = state.history[k]);
+  state.history = next;
+  save();
+}
+
+function render() {
+  const q = QUOTES[currentIndex];
+  document.getElementById("quote-text").textContent = "「" + q.t + "」";
+  document.getElementById("quote-category").textContent = q.c;
+  document.getElementById("quote-author").textContent = q.a;
+  document.getElementById("today-date").textContent = viewingToday ? todayKey() + "（今日）" : "シャッフル中";
+
+  const favBtn = document.getElementById("fav-btn");
+  const isFav = state.favs.includes(currentIndex);
+  favBtn.textContent = isFav ? "💖 お気に入り解除" : "⭐ お気に入り";
+
+  renderFavs();
+  renderHistory();
+}
+
+function renderCats() {
+  const wrap = document.getElementById("cat-chips");
+  wrap.innerHTML = "";
+  CATEGORIES.forEach(c => {
+    const btn = document.createElement("button");
+    btn.className = "chip px-3 py-1 rounded-full text-sm font-semibold border " +
+      (c === activeCat ? "bg-orange-500 text-white border-orange-500" : "bg-white text-gray-700 border-gray-300 hover:border-orange-400");
+    btn.textContent = c;
+    btn.setAttribute("aria-label", "カテゴリ" + c);
+    btn.onclick = () => {
+      activeCat = c;
+      currentIndex = pickByDate(new Date());
+      viewingToday = true;
+      renderCats();
+      render();
+    };
+    wrap.appendChild(btn);
+  });
+}
+
+function renderFavs() {
+  const list = document.getElementById("fav-list");
+  const empty = document.getElementById("fav-empty");
+  document.getElementById("fav-count").textContent = state.favs.length;
+  list.innerHTML = "";
+  if (state.favs.length === 0) {
+    empty.classList.remove("hidden");
+    return;
+  }
+  empty.classList.add("hidden");
+  state.favs.slice().reverse().forEach(i => {
+    const q = QUOTES[i];
+    if (!q) return;
+    const li = document.createElement("li");
+    li.className = "p-3 rounded-lg bg-rose-50 border border-rose-100 hover:bg-rose-100 cursor-pointer";
+    li.innerHTML = `<span class="text-xs text-rose-700 font-bold">${q.c}</span> <span class="text-gray-800">${q.t}</span>`;
+    li.onclick = () => { currentIndex = i; viewingToday = false; render(); window.scrollTo({top:0, behavior:"smooth"}); };
+    list.appendChild(li);
+  });
+}
+
+function renderHistory() {
+  const list = document.getElementById("hist-list");
+  list.innerHTML = "";
+  const entries = Object.entries(state.history).sort((a,b)=>b[0].localeCompare(a[0]));
+  if (entries.length === 0) {
+    const li = document.createElement("li");
+    li.className = "text-gray-400";
+    li.textContent = "履歴はまだありません。";
+    list.appendChild(li);
+    return;
+  }
+  entries.forEach(([k, i]) => {
+    const q = QUOTES[i];
+    if (!q) return;
+    const li = document.createElement("li");
+    li.className = "p-2 rounded hover:bg-gray-50 cursor-pointer";
+    li.innerHTML = `<span class="text-gray-500 font-mono">${k}</span> <span class="text-amber-700">[${q.c}]</span> <span class="text-gray-800">${q.t.length > 30 ? q.t.slice(0,30)+"…" : q.t}</span>`;
+    li.onclick = () => { currentIndex = i; viewingToday = false; render(); window.scrollTo({top:0, behavior:"smooth"}); };
+    list.appendChild(li);
+  });
+}
+
+document.getElementById("fav-btn").onclick = () => {
+  if (state.favs.includes(currentIndex)) {
+    state.favs = state.favs.filter(i => i !== currentIndex);
+  } else {
+    state.favs.push(currentIndex);
+  }
+  save();
+  render();
+};
+
+document.getElementById("shuffle-btn").onclick = () => {
+  const pool = filteredIndices();
+  if (pool.length === 0) return;
+  let next;
+  do { next = pool[Math.floor(Math.random()*pool.length)]; } while (next === currentIndex && pool.length > 1);
+  currentIndex = next;
+  viewingToday = false;
+  render();
+};
+
+document.getElementById("today-btn").onclick = () => {
+  currentIndex = pickByDate(new Date());
+  viewingToday = true;
+  render();
+};
+
+document.getElementById("copy-btn").onclick = () => {
+  const q = QUOTES[currentIndex];
+  let txt = "「" + q.t + "」 #" + q.c + " #日替り名言";
+  if (txt.length > 120) txt = txt.slice(0, 117) + "…";
+  navigator.clipboard.writeText(txt).then(() => {
+    const m = document.getElementById("copy-msg");
+    m.classList.remove("hidden");
+    setTimeout(()=>m.classList.add("hidden"), 2000);
+  }).catch(()=>{
+    alert("コピーに失敗しました: " + txt);
+  });
+};
+
+// init: record today's pick
+recordHistory(currentIndex);
+renderCats();
+render();
+</script>
+</body>
+</html>
